@@ -635,21 +635,13 @@ fn ball_texture(number: usize) -> Image {
             } else {
                 color
             };
-            if number > 0 {
-                let (u, v) = if z.abs() > 0.88 {
-                    (x * RADIUS, y * z.signum() * RADIUS)
-                } else if y.abs() > 0.88 && !stripe {
-                    (x * y.signum() * RADIUS, z * RADIUS)
+            let (u, v) = (x * RADIUS, y * RADIUS);
+            if number > 0 && z > 0. && u * u + v * v < 4.9_f32.powi(2) {
+                pixel = if digit_ink(label.as_bytes(), u, v) {
+                    [20, 24, 28]
                 } else {
-                    (y * x.signum() * RADIUS, z * RADIUS)
+                    ivory
                 };
-                if (u * u + v * v) < 4.9_f32.powi(2) {
-                    pixel = if digit_ink(label.as_bytes(), u, v) {
-                        [20, 24, 28]
-                    } else {
-                        ivory
-                    };
-                }
             }
             pixels.extend_from_slice(&pixel);
             pixels.push(255);

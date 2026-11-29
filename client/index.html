@@ -43,9 +43,13 @@
       </div>
     </div>
     <div class="group-board" aria-label="Nhóm bi">
-      <ol id="balls-0" class="group-balls" aria-label="Bi trơn"></ol>
-      <div id="eight-slot" aria-label="Bi số 8"></div>
-      <ol id="balls-1" class="group-balls" aria-label="Bi sọc"></ol>
+      <ol id="balls-0" class="group-balls" hidden></ol>
+      <div id="eight-slot" aria-label="Bi số 8" hidden></div>
+      <ol id="balls-1" class="group-balls" hidden></ol>
+      <div id="open-tray" hidden>
+        <span>Bi đã vào lỗ</span>
+        <ol id="open-balls" aria-label="Bi đã vào lỗ khi bàn còn mở"></ol>
+      </div>
     </div>
     <div class="match-information">
       <p id="game-status" role="status">Đang tải bàn bida…</p>
@@ -114,8 +118,8 @@
     <form method="dialog" class="game-dialog">
       <h2 id="help-title">Cách chơi</h2>
       <ol>
-        <li>Trên PC, giữ chuột trái và kéo ngang để ngắm. Giữ Shift để chỉnh chậm hơn. Trên điện thoại, vuốt ngang trên bàn.</li>
-        <li>Trên PC, nhấn Ctrl để khóa chuột. Giữ chuột trái, kéo xuống rồi thả để đánh. Nhấn Ctrl hoặc Esc để mở khóa. Bạn cũng có thể kéo thanh lực để đánh.</li>
+        <li>Trên PC, nhấn Ctrl để khóa chuột rồi rê chuột để ngắm. Giữ Shift để chỉnh chậm hơn. Trên điện thoại, vuốt ngang trên bàn.</li>
+        <li>Khi chuột đã khóa, giữ chuột trái, kéo xuống rồi thả để đánh. Nhấn Ctrl hoặc Esc để mở khóa. Bạn cũng có thể kéo thanh lực để đánh.</li>
         <li>Khi phạm lỗi, đối thủ chạm bàn để đặt lại bi cái.</li>
         <li>Đưa hết bi trơn hoặc bi sọc của mình vào lỗ rồi đánh bi số 8.</li>
       </ol>

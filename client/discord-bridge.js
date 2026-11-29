@@ -360,7 +360,9 @@ document.addEventListener("keydown", (event) => {
 
 const groupRows = [0, 1].map((index) => document.querySelector(`#balls-${index}`));
 const eightSlot = document.querySelector("#eight-slot");
-let visibleGroups = ["solids", "stripes"];
+const openTray = document.querySelector("#open-tray");
+const openBalls = document.querySelector("#open-balls");
+let visibleGroups = [null, null];
 const seats = [...document.querySelectorAll("#players [data-seat]")];
 const ballColors = [
   "", "#e4a822", "#335dbc", "#c33839", "#7d44a3",
@@ -387,7 +389,13 @@ function numberedBall(number, tag = "li") {
 }
 
 function drawPocketTray() {
+  const assigned = visibleGroups.every(Boolean);
+  openTray.hidden = assigned || displayedOrder.length === 0;
+  openBalls.replaceChildren(...(assigned ? [] : displayedOrder.map((number) => numberedBall(number))));
+  eightSlot.hidden = !assigned;
   groupRows.forEach((row, index) => {
+    row.hidden = !assigned;
+    if (!assigned) return;
     const striped = visibleGroups[index] === "stripes";
     row.setAttribute("aria-label", striped ? "Bi sọc" : "Bi trơn");
     row.replaceChildren(...Array.from({length: 7}, (_, offset) => numberedBall((striped ? 9 : 1) + offset)));
@@ -410,7 +418,7 @@ function showNextPocketedBall() {
 }
 
 function renderScoreboard(roster, order, mode) {
-  visibleGroups = roster.map(({group}, index) => group || (index === 0 ? "solids" : "stripes"));
+  visibleGroups = roster.map(({group}) => group);
   const balls = order.filter((number) => Number.isInteger(number) && number >= 1 && number <= 15);
   if (scoreboardMode !== mode || !desiredOrder.every((number, index) => number === balls[index])) {
     if (trayTimer !== undefined) clearTimeout(trayTimer);
@@ -462,36 +470,29 @@ const mouseInput = matchMedia("(pointer: fine)");
 let aimAdjustment = 0;
 let aimDrag;
 
-function moveAimDrag(dx, dy, fine) {
-  if (!aimDrag || pullHandle.disabled) return;
-  if (aimDrag.locked && !aimDrag.intent) {
+function adjustAim(dx, fine) {
+  aimAdjustment -= dx * (fine ? 0.0015 : 0.005);
+}
+
+function moveCuePull(dx, dy) {
+  if (!aimDrag.drawing) {
     aimDrag.dx += dx;
     aimDrag.dy += dy;
-    if (aimDrag.dy > 15 && aimDrag.dy > Math.abs(aimDrag.dx) * 1.5) {
-      aimDrag.intent = "draw";
-      dy = aimDrag.dy - 15;
-      shotTrack.classList.add("pulling");
-    } else if (Math.abs(aimDrag.dx) > 10 && Math.abs(aimDrag.dx) >= Math.abs(aimDrag.dy)) {
-      aimDrag.intent = "aim";
-      dx = aimDrag.dx;
-    } else {
-      return;
-    }
+    if (aimDrag.dy <= 15 || aimDrag.dy <= Math.abs(aimDrag.dx) * 1.5) return;
+    aimDrag.drawing = true;
+    dy = aimDrag.dy - 15;
+    shotTrack.classList.add("pulling");
   }
-  if (aimDrag.intent === "draw") {
-    aimDrag.draw = Math.max(0, aimDrag.draw + dy);
-    const fullDraw = Math.min(155, Math.max(90, canvas.clientHeight * 0.27));
-    showPower(Math.min(1, aimDrag.draw / fullDraw));
-    return;
-  }
-  aimAdjustment -= dx * (fine ? 0.0015 : 0.005);
+  aimDrag.draw = Math.max(0, aimDrag.draw + dy);
+  const fullDraw = Math.min(155, Math.max(90, canvas.clientHeight * 0.27));
+  showPower(Math.min(1, aimDrag.draw / fullDraw));
 }
 
 function finishAimDrag(release) {
   if (!aimDrag) return;
-  const { id, intent } = aimDrag;
+  const { id, drawing } = aimDrag;
   aimDrag = undefined;
-  if (release && intent === "draw") queueShot(pullPower);
+  if (release && drawing) queueShot(pullPower);
   showPower(0);
   shotTrack.classList.remove("pulling");
   if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
@@ -521,19 +522,23 @@ canvas.addEventListener("pointerdown", (event) => {
   const locked = event.pointerType === "mouse" && document.pointerLockElement === canvas;
   aimDrag = {
     id: event.pointerId, x: event.clientX, y: event.clientY,
-    locked, dx: 0, dy: 0, draw: 0, intent: locked ? undefined : "aim",
+    locked, dx: 0, dy: 0, draw: 0, drawing: false,
   };
   if (!locked) canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener("pointermove", (event) => {
-  if (aimDrag?.id !== event.pointerId || aimDrag.locked) return;
-  moveAimDrag(event.clientX - aimDrag.x, event.clientY - aimDrag.y, event.shiftKey);
+  if (aimDrag?.id !== event.pointerId || aimDrag.locked || pullHandle.disabled) return;
+  adjustAim(event.clientX - aimDrag.x, event.shiftKey);
   aimDrag.x = event.clientX;
   aimDrag.y = event.clientY;
 });
 document.addEventListener("mousemove", (event) => {
-  if (!aimDrag?.locked || document.pointerLockElement !== canvas || !(event.buttons & 1)) return;
-  moveAimDrag(event.movementX, event.movementY, event.shiftKey);
+  if (document.pointerLockElement !== canvas || pullHandle.disabled || pendingShot !== undefined) return;
+  if (event.buttons & 1) {
+    if (aimDrag?.locked) moveCuePull(event.movementX, event.movementY);
+    return;
+  }
+  adjustAim(event.movementX, event.shiftKey);
 });
 document.addEventListener("pointerlockchange", () => {
   finishAimDrag(false);
@@ -555,7 +560,7 @@ function setAimHint(lockFailed = false) {
   if (!mouseInput.matches) {
     cameraHint.textContent = "Vuốt ngang để ngắm · Kéo thanh lực rồi thả để đánh";
   } else if (document.pointerLockElement === canvas) {
-    cameraHint.textContent = "Ctrl / Esc để mở khóa · Giữ chuột trái, kéo ngang để ngắm hoặc kéo xuống rồi thả để đánh";
+    cameraHint.textContent = "Rê chuột để ngắm · Giữ chuột trái, kéo xuống rồi thả để đánh · Ctrl / Esc để mở khóa";
   } else {
     cameraHint.textContent = lockFailed
       ? "Trình duyệt không khóa được chuột · Kéo thanh lực rồi thả để đánh"

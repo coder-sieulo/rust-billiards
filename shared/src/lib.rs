@@ -411,6 +411,44 @@ mod tests {
     }
 
     #[test]
+    fn mixed_groups_and_fouls_leave_the_table_open() {
+        let mut game = Match {
+            breaking: false,
+            ..Match::default()
+        };
+        assert_eq!(
+            game.finish_shot(&ShotFacts {
+                first_contact: Some(1),
+                pocketed: vec![1, 9],
+                rails: 0,
+            }),
+            ShotResult::Continue
+        );
+        assert_eq!(game.groups, [None, None]);
+
+        assert_eq!(
+            game.finish_shot(&ShotFacts {
+                first_contact: Some(2),
+                pocketed: vec![0, 2],
+                rails: 0,
+            }),
+            ShotResult::BallInHand
+        );
+        assert_eq!(game.groups, [None, None]);
+        assert_eq!(game.active, 1);
+
+        assert_eq!(
+            game.finish_shot(&ShotFacts {
+                first_contact: Some(3),
+                pocketed: vec![10],
+                rails: 0,
+            }),
+            ShotResult::Continue
+        );
+        assert_eq!(game.groups, [Some(Group::Solids), Some(Group::Stripes)]);
+    }
+
+    #[test]
     fn scratch_awards_ball_in_hand_and_legal_eight_wins() {
         let mut game = Match {
             breaking: false,

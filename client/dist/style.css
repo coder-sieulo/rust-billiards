@@ -460,7 +460,26 @@ footer { background: #0b1425; }
   padding: .3rem .4rem .05rem;
 }
 .group-balls { display: flex; align-items: center; gap: clamp(.14rem, .75vw, .42rem); list-style: none; padding: 0; }
-.group-balls:last-child { justify-content: flex-end; }
+#balls-1 { justify-content: flex-end; }
+#open-tray {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .45rem;
+  font-size: .69rem;
+  color: var(--muted);
+}
+#open-balls {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .24rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
 .group-board .potted-ball {
   flex-basis: clamp(.84rem, 3.6vw, 1.28rem);
   width: clamp(.84rem, 3.6vw, 1.28rem);
@@ -468,5 +487,5 @@ footer { background: #0b1425; }
   transition: opacity 180ms ease, filter 180ms ease;
 }
 .group-board .potted-ball span { width: 65%; height: 65%; font-size: clamp(.38rem, 1.35vw, .57rem); }
-.group-board .is-pocketed { filter: grayscale(.75); opacity: .4; }
+.group-balls .is-pocketed, #eight-slot .is-pocketed { filter: grayscale(.75); opacity: .4; }
 #eight-slot { padding-inline: .35rem; }
