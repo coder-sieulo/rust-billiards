@@ -7,8 +7,8 @@
   <link rel="icon" href="data:,">
   
 <script type="module">
-import init, * as bindings from '/client-cd63d17c04fff223.js';
-const wasm = await init({ module_or_path: '/client-cd63d17c04fff223_bg.wasm' });
+import init, * as bindings from '/client-b957e0cb3bf2ae9d.js';
+const wasm = await init({ module_or_path: '/client-b957e0cb3bf2ae9d_bg.wasm' });
 
 
 window.wasmBindings = bindings;
@@ -22,7 +22,7 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
   
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./generated/discord-bridge.js"></script>
-<link rel="modulepreload" href="/client-cd63d17c04fff223.js" crossorigin="anonymous" integrity="sha384-tCUlnTaEd/5ACdUOL/AMtz7GjlxcA7y2N6ymNhuUWGKmp8WDx4sUxnaLJyXqvQ/L"><link rel="modulepreload" href="/snippets/client-cda1b8d006d10648/inline0.js" crossorigin="anonymous" integrity="sha384-gDq/odG2SyaAMf7R9K1A8qGIxM5cpuNHWihg6KiKK4b84m2G9CM2NHPtu9zL73qC"><link rel="preload" href="/client-cd63d17c04fff223_bg.wasm" crossorigin="anonymous" integrity="sha384-ZfiQEJANnTJLNZ3D04jYCQTkmyZKE+60Xb46JUTWL//6Jin/1zrOvYldHkhyJcsp" as="fetch" type="application/wasm"></head>
+<link rel="modulepreload" href="/client-b957e0cb3bf2ae9d.js" crossorigin="anonymous" integrity="sha384-jnAgkFlABPOokO01DX2CjQgJgA+FQQaxWoOUrPms4diQAcJQIeDoCOGG7cfr8KMM"><link rel="modulepreload" href="/snippets/client-cda1b8d006d10648/inline0.js" crossorigin="anonymous" integrity="sha384-gDq/odG2SyaAMf7R9K1A8qGIxM5cpuNHWihg6KiKK4b84m2G9CM2NHPtu9zL73qC"><link rel="preload" href="/client-b957e0cb3bf2ae9d_bg.wasm" crossorigin="anonymous" integrity="sha384-8RxQfLCl/jxWFQzb510T9m6559j+QKferfNXsvw4p08/7JywnDR3l0AYPuuJSDz7" as="fetch" type="application/wasm"></head>
 <body>
   <header>
     <div class="brand">
@@ -53,13 +53,14 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
         <div class="seat-label"><strong>Người chơi 2</strong><small>Bàn mở</small></div>
       </div>
     </div>
+    <div class="group-board" aria-label="Nhóm bi">
+      <ol id="balls-0" class="group-balls" aria-label="Bi trơn"></ol>
+      <div id="eight-slot" aria-label="Bi số 8"></div>
+      <ol id="balls-1" class="group-balls" aria-label="Bi sọc"></ol>
+    </div>
     <div class="match-information">
       <p id="game-status" role="status">Đang tải bàn bida…</p>
       <p id="connection" role="status" hidden></p>
-      <div class="pocket-tray">
-        <span id="pocket-label">Bi vào lỗ <output id="pocket-count">0</output></span>
-        <ol id="pocket-list" aria-labelledby="pocket-label"></ol>
-      </div>
     </div>
   </section>
   <main>
@@ -125,7 +126,7 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
       <h2 id="help-title">Cách chơi</h2>
       <ol>
         <li>Trên PC, giữ chuột trái và kéo ngang để ngắm. Giữ Shift để chỉnh chậm hơn. Trên điện thoại, vuốt ngang trên bàn.</li>
-        <li>Trên PC, kéo chuột xuống về phía mình rồi thả để đánh. Bạn cũng có thể dùng thanh lực. Kéo càng xa, cú đánh càng mạnh.</li>
+        <li>Trên PC, nhấn Ctrl để khóa chuột. Giữ chuột trái, kéo xuống rồi thả để đánh. Nhấn Ctrl hoặc Esc để mở khóa. Bạn cũng có thể kéo thanh lực để đánh.</li>
         <li>Khi phạm lỗi, đối thủ chạm bàn để đặt lại bi cái.</li>
         <li>Đưa hết bi trơn hoặc bi sọc của mình vào lỗ rồi đánh bi số 8.</li>
       </ol>

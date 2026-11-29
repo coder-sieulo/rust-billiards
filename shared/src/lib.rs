@@ -174,8 +174,8 @@ pub const HEIGHT: f32 = 400.0;
 pub const RADIUS: f32 = 12.0;
 
 pub const PHYSICS_HZ: u32 = 120;
-pub const MAX_SPEED: f32 = 1670.0;
-pub const BREAK_SPEED: f32 = 2650.0;
+pub const MAX_SPEED: f32 = 1850.0;
+pub const BREAK_SPEED: f32 = 2850.0;
 pub const STOP_SPEED: f32 = 3.0;
 pub const STOP_TICKS: u8 = 10;
 pub const BALL_MASS: f32 = 0.17;

@@ -146,7 +146,10 @@ function connectRoom(sdk, token) {
           }
           readyButton.hidden = seat === null;
           readyButton.textContent = lastState.ready[seat] ? "Hủy sẵn sàng" : "Sẵn sàng";
-          if (!lobby.open) lobby.showModal();
+          if (!lobby.open) {
+            releaseMouseLock();
+            lobby.showModal();
+          }
         } else {
           if (lobby.open) lobby.close();
           if (before === "waiting" && lastState.phase === "aiming") {
@@ -341,6 +344,9 @@ pullHandle.addEventListener("click", (event) => {
 });
 document.addEventListener("keydown", (event) => {
   if (event.code === "Escape") finishAimDrag(false);
+  if (!event.repeat && (event.code === "ControlLeft" || event.code === "ControlRight")) {
+    toggleMouseLock();
+  }
   if (event.code === "Escape" && pull) {
     pull = undefined;
     shotTrack.classList.remove("pulling");
@@ -458,74 +464,105 @@ let aimDrag;
 
 function moveAimDrag(dx, dy, fine) {
   if (!aimDrag || pullHandle.disabled) return;
-  if (aimDrag.mouse) {
-    aimDrag.draw = Math.max(0, aimDrag.draw + dy);
-    const fullDraw = Math.min(190, Math.max(110, canvas.clientHeight * 0.32));
-    showPower(Math.min(1, Math.max(0, (aimDrag.draw - 10) / fullDraw)));
+  if (aimDrag.locked && !aimDrag.intent) {
+    aimDrag.dx += dx;
+    aimDrag.dy += dy;
+    if (aimDrag.dy > 15 && aimDrag.dy > Math.abs(aimDrag.dx) * 1.5) {
+      aimDrag.intent = "draw";
+      dy = aimDrag.dy - 15;
+      shotTrack.classList.add("pulling");
+    } else if (Math.abs(aimDrag.dx) > 10 && Math.abs(aimDrag.dx) >= Math.abs(aimDrag.dy)) {
+      aimDrag.intent = "aim";
+      dx = aimDrag.dx;
+    } else {
+      return;
+    }
   }
-  if (pullPower === 0) aimAdjustment -= dx * (fine ? 0.0015 : 0.005);
+  if (aimDrag.intent === "draw") {
+    aimDrag.draw = Math.max(0, aimDrag.draw + dy);
+    const fullDraw = Math.min(155, Math.max(90, canvas.clientHeight * 0.27));
+    showPower(Math.min(1, aimDrag.draw / fullDraw));
+    return;
+  }
+  aimAdjustment -= dx * (fine ? 0.0015 : 0.005);
 }
 
 function finishAimDrag(release) {
   if (!aimDrag) return;
-  const { id, mouse } = aimDrag;
+  const { id, intent } = aimDrag;
   aimDrag = undefined;
-  if (release && mouse) queueShot(pullPower);
+  if (release && intent === "draw") queueShot(pullPower);
   showPower(0);
   shotTrack.classList.remove("pulling");
-  if (document.pointerLockElement === canvas) document.exitPointerLock();
   if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+}
+
+function releaseMouseLock() {
+  finishAimDrag(false);
+  if (document.pointerLockElement === canvas) document.exitPointerLock();
+}
+
+function toggleMouseLock() {
+  if (document.pointerLockElement === canvas) {
+    releaseMouseLock();
+    return;
+  }
+  if (document.querySelector("dialog[open]") || !canvas.requestPointerLock) return;
+  finishAimDrag(false);
+  try {
+    canvas.requestPointerLock()?.catch(() => setAimHint(true));
+  } catch {
+    setAimHint(true);
+  }
 }
 
 canvas.addEventListener("pointerdown", (event) => {
   if (event.button !== 0 || aimDrag || pull || pullHandle.disabled) return;
-  const mouse = event.pointerType === "mouse";
-  aimDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, draw: 0, mouse };
-  canvas.setPointerCapture(event.pointerId);
-  if (mouse) {
-    shotTrack.classList.add("pulling");
-    try {
-      canvas.requestPointerLock?.()?.catch(() => {});
-    } catch {
-      // Pointer capture provides the drag when an embedded client rejects pointer lock.
-    }
-  }
+  const locked = event.pointerType === "mouse" && document.pointerLockElement === canvas;
+  aimDrag = {
+    id: event.pointerId, x: event.clientX, y: event.clientY,
+    locked, dx: 0, dy: 0, draw: 0, intent: locked ? undefined : "aim",
+  };
+  if (!locked) canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener("pointermove", (event) => {
-  if (aimDrag?.id !== event.pointerId || document.pointerLockElement === canvas) return;
+  if (aimDrag?.id !== event.pointerId || aimDrag.locked) return;
   moveAimDrag(event.clientX - aimDrag.x, event.clientY - aimDrag.y, event.shiftKey);
   aimDrag.x = event.clientX;
   aimDrag.y = event.clientY;
 });
 document.addEventListener("mousemove", (event) => {
-  if (document.pointerLockElement === canvas) moveAimDrag(event.movementX, event.movementY, event.shiftKey);
+  if (!aimDrag?.locked || document.pointerLockElement !== canvas || !(event.buttons & 1)) return;
+  moveAimDrag(event.movementX, event.movementY, event.shiftKey);
 });
 document.addEventListener("pointerlockchange", () => {
-  if (document.pointerLockElement === canvas) {
-    if (aimDrag?.mouse) aimDrag.locked = true;
-    else document.exitPointerLock();
-  } else if (aimDrag?.locked) {
-    finishAimDrag(false);
-  }
+  finishAimDrag(false);
+  setAimHint();
 });
+document.addEventListener("pointerlockerror", () => setAimHint(true));
 document.addEventListener("mouseup", (event) => {
-  if (event.button === 0 && aimDrag?.mouse && document.pointerLockElement === canvas) finishAimDrag(true);
+  if (event.button === 0 && aimDrag?.locked) finishAimDrag(document.pointerLockElement === canvas);
 });
 for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
   canvas.addEventListener(type, (event) => {
-    if (aimDrag?.id !== event.pointerId) return;
-    if (type === "lostpointercapture" && aimDrag.mouse && document.pointerLockElement === canvas) return;
+    if (aimDrag?.id !== event.pointerId || (aimDrag.locked && type === "pointerup")) return;
     finishAimDrag(type === "pointerup");
   });
 }
 window.addEventListener("blur", () => finishAimDrag(false));
 const cameraHint = document.querySelector("#camera-hint");
-function setAimHint() {
-  cameraHint.textContent = mouseInput.matches
-    ? "Giữ chuột trái · Kéo ngang để ngắm · Kéo về sau rồi thả để đánh"
-    : "Vuốt ngang để ngắm · Kéo thanh lực rồi thả để đánh";
+function setAimHint(lockFailed = false) {
+  if (!mouseInput.matches) {
+    cameraHint.textContent = "Vuốt ngang để ngắm · Kéo thanh lực rồi thả để đánh";
+  } else if (document.pointerLockElement === canvas) {
+    cameraHint.textContent = "Ctrl / Esc để mở khóa · Giữ chuột trái, kéo ngang để ngắm hoặc kéo xuống rồi thả để đánh";
+  } else {
+    cameraHint.textContent = lockFailed
+      ? "Trình duyệt không khóa được chuột · Kéo thanh lực rồi thả để đánh"
+      : "Ctrl để khóa chuột · Giữ chuột trái và kéo ngang để ngắm";
+  }
 }
-mouseInput.addEventListener("change", setAimHint);
+mouseInput.addEventListener("change", () => setAimHint());
 setAimHint();
 globalThis.poolFineAim = () => {
   const delta = aimAdjustment;
@@ -581,6 +618,7 @@ globalThis.poolSetResult = (label, ended, canRestart) => {
   if (resultShown) return;
   resultShown = true;
   if (helpModal.open) helpModal.close();
+  releaseMouseLock();
   resultModal.showModal();
   requestAnimationFrame(() => {
     const score = [0, 1].map((seat) => document.querySelector(`#win-${seat}`).value);
