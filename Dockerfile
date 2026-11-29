@@ -10,5 +10,7 @@ WORKDIR /app
 COPY --from=builder /app/target/release/server /app/server
 COPY --from=builder /app/client/dist /app/client/dist
 
+ENV BIND_ADDR=0.0.0.0:10000
+
 CMD ["/app/server"]
 
