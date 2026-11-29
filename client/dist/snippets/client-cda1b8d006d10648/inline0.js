@@ -1,10 +1,10 @@
 
-export function setStatus(label, restart, shoot, breaking, ended) {
+export function setStatus(label, restart, shoot, breaking, ended, winner) {
     document.querySelector('#game-status').textContent = label;
     document.querySelector('#restart').hidden = !restart;
     document.querySelector('#shoot').disabled = !shoot;
     globalThis.poolSetPullEnabled?.(shoot, breaking);
-    globalThis.poolSetResult?.(label, ended, restart);
+    globalThis.poolSetResult?.(label, ended, restart, winner);
 }
 export function readFineAim() { return globalThis.poolFineAim?.() ?? 0; }
 export function tipSide() { return Number(document.querySelector('#tip-side').value) / 100; }

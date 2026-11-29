@@ -535,7 +535,20 @@ fn update_camera(
             .snapshot
             .as_ref()
             .is_some_and(|state| state.phase == Phase::BallInHand);
-    let (eye, look) = if placing {
+    let watching_opponent = turn.online
+        && turn.snapshot.as_ref().is_some_and(|state| {
+            matches!(
+                state.phase,
+                Phase::Aiming | Phase::Simulating | Phase::BallInHand
+            ) && turn.seat != Some(state.active)
+        });
+    let (eye, look) = if watching_opponent {
+        let side_view = ((aspect - 0.9) / 0.55).clamp(0., 1.);
+        let distance = (0.95 / aspect.max(0.35)).max(1.27);
+        let eye =
+            Vec3::new(-735., -95., 825.).lerp(Vec3::new(-290., -655., 780.), side_view) * distance;
+        (eye, Vec3::ZERO)
+    } else if placing {
         let center = Vec2::ZERO;
         (
             (center - direction * 470. * narrow).extend(470. * narrow),
@@ -548,7 +561,8 @@ fn update_camera(
         )
     };
     let target = Transform::from_translation(eye).looking_at(look, Vec3::Z);
-    let blend = 1. - (-25. * time.delta_secs()).exp();
+    let follow_rate = if watching_opponent { 9. } else { 25. };
+    let blend = 1. - (-follow_rate * time.delta_secs()).exp();
     camera.translation = camera.translation.lerp(target.translation, blend);
     camera.rotation = camera.rotation.slerp(target.rotation, blend);
 }
@@ -1246,7 +1260,7 @@ fn read_discord_profile(mut commands: Commands, mut profile: Local<bool>) {
 fn update_status(
     turn: Res<Turn>,
     profile: Option<Res<DiscordPlayer>>,
-    mut last: Local<(String, bool, bool, bool, bool)>,
+    mut last: Local<(String, bool, bool, bool, bool, i32)>,
 ) {
     let status = if turn.online {
         match turn.snapshot.as_ref() {
@@ -1319,16 +1333,23 @@ fn update_status(
             .snapshot
             .as_ref()
             .is_some_and(|state| state.phase == Phase::GameOver);
+    let winner = turn
+        .snapshot
+        .as_ref()
+        .and_then(|state| state.winner)
+        .or(turn.winner)
+        .map_or(-1, |seat| seat as i32);
     let status = (
         label,
         can_restart,
         can_shoot && turn.stroke.is_none(),
         breaking,
         ended,
+        winner,
     );
     if *last != status {
         #[cfg(target_arch = "wasm32")]
-        set_status(&status.0, status.1, status.2, status.3, status.4);
+        set_status(&status.0, status.1, status.2, status.3, status.4, status.5);
         *last = status;
     }
 }
@@ -1527,12 +1548,12 @@ fn play_sound(_: &str, _: f32) {}
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen(inline_js = "
-export function setStatus(label, restart, shoot, breaking, ended) {
+export function setStatus(label, restart, shoot, breaking, ended, winner) {
     document.querySelector('#game-status').textContent = label;
     document.querySelector('#restart').hidden = !restart;
     document.querySelector('#shoot').disabled = !shoot;
     globalThis.poolSetPullEnabled?.(shoot, breaking);
-    globalThis.poolSetResult?.(label, ended, restart);
+    globalThis.poolSetResult?.(label, ended, restart, winner);
 }
 export function readFineAim() { return globalThis.poolFineAim?.() ?? 0; }
 export function tipSide() { return Number(document.querySelector('#tip-side').value) / 100; }
@@ -1564,7 +1585,14 @@ export function shake() {
 ")]
 extern "C" {
     #[wasm_bindgen::prelude::wasm_bindgen(js_name = setStatus)]
-    fn set_status(label: &str, restart: bool, shoot: bool, breaking: bool, ended: bool);
+    fn set_status(
+        label: &str,
+        restart: bool,
+        shoot: bool,
+        breaking: bool,
+        ended: bool,
+        winner: i32,
+    );
     #[wasm_bindgen::prelude::wasm_bindgen(js_name = onlineEnabled)]
     fn online_enabled() -> bool;
     #[wasm_bindgen::prelude::wasm_bindgen(js_name = sendAction)]

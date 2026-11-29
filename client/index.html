@@ -22,6 +22,7 @@
       </div>
     </div>
     <div class="controls">
+      <button id="back-to-lobby" type="button" hidden>Sảnh</button>
       <button id="help" type="button">Cách chơi</button>
       <button id="mute" type="button" aria-pressed="false">Tắt tiếng</button>
       <button id="restart" type="button" hidden>Ván mới</button>
@@ -101,7 +102,10 @@
           <form id="join-room">
             <label for="room-code">Mã phòng</label>
             <input id="room-code" maxlength="8" pattern="[A-Za-z0-9]{8}" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
-            <button>Vào phòng</button>
+            <div class="room-entry-actions">
+              <button type="submit" value="join">Vào chơi</button>
+              <button type="submit" value="watch">Quan sát</button>
+            </div>
           </form>
         </div>
         <div id="room-wait" hidden>
@@ -109,6 +113,7 @@
           <p>Mời bạn vào cùng Activity và gửi mã này.</p>
           <ol id="room-roster"><li></li><li></li></ol>
           <button id="room-ready" type="button">Sẵn sàng</button>
+          <button id="leave-room" type="button">Về sảnh</button>
         </div>
       </div>
       <p id="lobby-notice" role="status"></p>
@@ -130,7 +135,20 @@
     <form method="dialog" class="game-dialog">
       <p class="result-label">Kết quả ván</p>
       <h2 id="result-title">Ván kết thúc</h2>
-      <p id="result-score"></p>
+      <div class="result-match">
+        <div class="result-player" data-result-seat="0">
+          <div class="result-avatar" aria-hidden="true"></div>
+          <strong></strong><small></small>
+        </div>
+        <div class="result-tally">
+          <span>Ván thắng</span>
+          <output id="result-score"></output>
+        </div>
+        <div class="result-player" data-result-seat="1">
+          <div class="result-avatar" aria-hidden="true"></div>
+          <strong></strong><small></small>
+        </div>
+      </div>
       <div class="result-actions">
         <button value="close">Xem bàn</button>
         <button id="rematch" value="rematch" autofocus>Chơi ván mới</button>

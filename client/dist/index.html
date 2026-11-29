@@ -7,8 +7,8 @@
   <link rel="icon" href="data:,">
   
 <script type="module">
-import init, * as bindings from '/client-f8e60498f09ff0b8.js';
-const wasm = await init({ module_or_path: '/client-f8e60498f09ff0b8_bg.wasm' });
+import init, * as bindings from '/client-cc072c5692dd6e09.js';
+const wasm = await init({ module_or_path: '/client-cc072c5692dd6e09_bg.wasm' });
 
 
 window.wasmBindings = bindings;
@@ -22,7 +22,7 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
   
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./generated/discord-bridge.js"></script>
-<link rel="modulepreload" href="/client-f8e60498f09ff0b8.js" crossorigin="anonymous" integrity="sha384-jnAgkFlABPOokO01DX2CjQgJgA+FQQaxWoOUrPms4diQAcJQIeDoCOGG7cfr8KMM"><link rel="modulepreload" href="/snippets/client-cda1b8d006d10648/inline0.js" crossorigin="anonymous" integrity="sha384-gDq/odG2SyaAMf7R9K1A8qGIxM5cpuNHWihg6KiKK4b84m2G9CM2NHPtu9zL73qC"><link rel="preload" href="/client-f8e60498f09ff0b8_bg.wasm" crossorigin="anonymous" integrity="sha384-h2/OdQlnSyxB8ICr+BQL/0vtIfVIN3MsNvBCAHjj71RtO47e01jGBkCBBKVh7Ahb" as="fetch" type="application/wasm"></head>
+<link rel="modulepreload" href="/client-cc072c5692dd6e09.js" crossorigin="anonymous" integrity="sha384-4CfR5f56wLnZzuOX9/B07B8WJHcFDpf4S50f3Oy8SvIEB9TCbyZJa4y9Qw/pJUCz"><link rel="modulepreload" href="/snippets/client-cda1b8d006d10648/inline0.js" crossorigin="anonymous" integrity="sha384-ue3PTgG3QW0puwb6c7W/nXz/G6HzIEChjIvcWbjCJ0E6CM48pu2JUFYIMq5Rodz+"><link rel="preload" href="/client-cc072c5692dd6e09_bg.wasm" crossorigin="anonymous" integrity="sha384-bjnBa+3CkBjN28rJKB5BU30zsc2415oZ+vZmxMxA6hmsCalTniibCqF5/OjmKyaU" as="fetch" type="application/wasm"></head>
 <body>
   <header>
     <div class="brand">
@@ -33,6 +33,7 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
       </div>
     </div>
     <div class="controls">
+      <button id="back-to-lobby" type="button" hidden>Sảnh</button>
       <button id="help" type="button">Cách chơi</button>
       <button id="mute" type="button" aria-pressed="false">Tắt tiếng</button>
       <button id="restart" type="button" hidden>Ván mới</button>
@@ -112,7 +113,10 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
           <form id="join-room">
             <label for="room-code">Mã phòng</label>
             <input id="room-code" maxlength="8" pattern="[A-Za-z0-9]{8}" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
-            <button>Vào phòng</button>
+            <div class="room-entry-actions">
+              <button type="submit" value="join">Vào chơi</button>
+              <button type="submit" value="watch">Quan sát</button>
+            </div>
           </form>
         </div>
         <div id="room-wait" hidden>
@@ -120,6 +124,7 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
           <p>Mời bạn vào cùng Activity và gửi mã này.</p>
           <ol id="room-roster"><li></li><li></li></ol>
           <button id="room-ready" type="button">Sẵn sàng</button>
+          <button id="leave-room" type="button">Về sảnh</button>
         </div>
       </div>
       <p id="lobby-notice" role="status"></p>
@@ -141,7 +146,20 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
     <form method="dialog" class="game-dialog">
       <p class="result-label">Kết quả ván</p>
       <h2 id="result-title">Ván kết thúc</h2>
-      <p id="result-score"></p>
+      <div class="result-match">
+        <div class="result-player" data-result-seat="0">
+          <div class="result-avatar" aria-hidden="true"></div>
+          <strong></strong><small></small>
+        </div>
+        <div class="result-tally">
+          <span>Ván thắng</span>
+          <output id="result-score"></output>
+        </div>
+        <div class="result-player" data-result-seat="1">
+          <div class="result-avatar" aria-hidden="true"></div>
+          <strong></strong><small></small>
+        </div>
+      </div>
       <div class="result-actions">
         <button value="close">Xem bàn</button>
         <button id="rematch" value="rematch" autofocus>Chơi ván mới</button>

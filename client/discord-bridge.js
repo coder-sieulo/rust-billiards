@@ -65,16 +65,16 @@ function connectRoom(sdk, token) {
   let closed = false;
   let roomCode;
   let creating = false;
+  let spectating = false;
   let connecting = false;
   let reconnecting = false;
   const entry = document.querySelector("#room-entry");
   const waiting = document.querySelector("#room-wait");
   const readyButton = document.querySelector("#room-ready");
   const notice = document.querySelector("#lobby-notice");
-  document.querySelector("#lobby-practice").hidden = true;
+  const practice = document.querySelector("#lobby-practice");
   document.querySelector("#lobby-online").hidden = false;
   notice.textContent = "";
-  globalThis.poolOnline = true;
   globalThis.poolTakeState = () => {
     const value = pending;
     pending = undefined;
@@ -120,13 +120,14 @@ function connectRoom(sdk, token) {
     wsUrl.protocol = location.protocol === "https:" ? "wss:" : "ws:";
     socket = new WebSocket(wsUrl);
     socket.addEventListener("open", () => {
-      socket.send(JSON.stringify({ token, instance_id: sdk.instanceId, room_code: roomCode, create: creating }));
+      socket.send(JSON.stringify({ token, instance_id: sdk.instanceId, room_code: roomCode, create: creating, spectate: spectating }));
     });
     socket.addEventListener("message", ({ data }) => {
       let message;
       try { message = JSON.parse(data); } catch { return; }
       if (message.type === "joined") {
         seat = message.seat;
+        globalThis.poolOnline = true;
         creating = false;
         connecting = false;
         reconnecting = false;
@@ -164,6 +165,7 @@ function connectRoom(sdk, token) {
         if (message.request === 0 && seat === null && (!lastState || reconnecting)) {
           connecting = false;
           roomCode = undefined;
+          practice.hidden = false;
           entry.hidden = false;
           waiting.hidden = true;
           socket.close();
@@ -187,8 +189,10 @@ function connectRoom(sdk, token) {
     closed = true;
     socket?.close();
   }, { once: true });
-  function enter(code, create) {
+  function enter(code, create, spectate = false) {
     if (connecting || roomCode) return;
+    practice.hidden = true;
+    spectating = spectate;
     roomCode = code;
     creating = create;
     connecting = true;
@@ -202,7 +206,7 @@ function connectRoom(sdk, token) {
   });
   document.querySelector("#join-room").addEventListener("submit", (event) => {
     event.preventDefault();
-    enter(document.querySelector("#room-code").value.trim().toUpperCase(), false);
+    enter(document.querySelector("#room-code").value.trim().toUpperCase(), false, event.submitter?.value === "watch");
   });
   document.querySelector("#copy-room").addEventListener("click", async () => {
     try {
@@ -612,13 +616,14 @@ const rematch = document.querySelector("#rematch");
 let resultShown = false;
 document.querySelector("#help").addEventListener("click", () => helpModal.showModal());
 rematch.addEventListener("click", () => { globalThis.poolRestart = true; });
-globalThis.poolSetResult = (label, ended, canRestart) => {
+globalThis.poolSetResult = (label, ended, canRestart, winner = -1) => {
   if (!ended) {
     if (resultModal.open) resultModal.close();
     resultShown = false;
     return;
   }
-  document.querySelector("#result-title").textContent = label;
+  const winnerName = seats[winner]?.querySelector("strong").textContent;
+  document.querySelector("#result-title").textContent = winnerName ? `${winnerName} thắng ván` : label;
   rematch.hidden = !canRestart;
   if (resultShown) return;
   resultShown = true;
@@ -626,8 +631,20 @@ globalThis.poolSetResult = (label, ended, canRestart) => {
   releaseMouseLock();
   resultModal.showModal();
   requestAnimationFrame(() => {
-    const score = [0, 1].map((seat) => document.querySelector(`#win-${seat}`).value);
-    document.querySelector("#result-score").textContent = score.join(" – ");
+    if (!resultModal.open) return;
+    const resultPlayers = resultModal.querySelectorAll("[data-result-seat]");
+    seats.forEach((seat, index) => {
+      const player = resultPlayers[index];
+      const name = seat.querySelector("strong").textContent;
+      const avatar = seat.querySelector(".seat-picture img");
+      const avatarSlot = player.querySelector(".result-avatar");
+      avatarSlot.replaceChildren(avatar?.cloneNode() ?? document.createTextNode([...name][0] ?? "•"));
+      player.classList.toggle("result-winner", index === winner);
+      player.querySelector("strong").textContent = name;
+      player.querySelector("small").textContent = winner < 0 ? "" : index === winner ? "Thắng ván" : "Đối thủ";
+    });
+    const score = seats.map((_, index) => document.querySelector(`#win-${index}`).value);
+    document.querySelector("#result-score").value = score.join(" – ");
   });
 };
 
@@ -656,8 +673,11 @@ document.querySelector("#start-practice").addEventListener("click", () => {
 lobby.showModal();
 const embedded = window.parent !== window && new URLSearchParams(location.search).has("frame_id");
 if (embedded) {
-  document.querySelector("#lobby-practice").hidden = true;
+  document.querySelector("#back-to-lobby").hidden = false;
   document.querySelector("#lobby-notice").textContent = "Đang kết nối Discord…";
+  for (const id of ["back-to-lobby", "leave-room"]) {
+    document.getElementById(id).addEventListener("click", () => location.reload());
+  }
 }
 connect().catch(() => {
   identity.textContent = "Kết nối Discord thất bại · Chế độ tập";

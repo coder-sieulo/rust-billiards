@@ -30,6 +30,8 @@ struct Join {
     room_code: String,
     #[serde(default)]
     create: bool,
+    #[serde(default)]
+    spectate: bool,
 }
 
 #[derive(Deserialize)]
@@ -125,10 +127,17 @@ impl Room {
         });
     }
 
-    fn join(&mut self, player: PlayerProfile) -> (u64, Option<usize>, watch::Receiver<RoomState>) {
+    fn join(
+        &mut self,
+        player: PlayerProfile,
+        spectate: bool,
+    ) -> (u64, Option<usize>, watch::Receiver<RoomState>) {
         self.connections += 1;
         self.next_connection += 1;
         let connection = self.next_connection;
+        if spectate {
+            return (connection, None, self.snapshots.subscribe());
+        }
         let seat = self
             .seats
             .iter()
@@ -289,6 +298,11 @@ async fn serve(mut socket: WebSocket, state: AppState) {
     }
     let key = format!("{}:{}", join.instance_id, join.room_code);
     let create = join.create;
+    let spectate = join.spectate;
+    if create && spectate {
+        let _ = reject_join(&mut socket, "Hãy nhập mã phòng có sẵn để quan sát.").await;
+        return;
+    }
     let Some(profile) = verify(&state, join).await else {
         let _ = send(
             &mut socket,
@@ -325,7 +339,7 @@ async fn serve(mut socket: WebSocket, state: AppState) {
                 room
             })
             .clone();
-        let (connection, seat, snapshots) = room.lock().await.join(profile);
+        let (connection, seat, snapshots) = room.lock().await.join(profile, spectate);
         (room, connection, seat, snapshots)
     };
     if send(&mut socket, RoomMessage::Joined { seat }).await {
@@ -500,8 +514,8 @@ mod tests {
     #[test]
     fn score_records_a_finished_rack_once() {
         let mut room = Room::new();
-        let (connection, seat, _) = room.join(profile("first"));
-        room.join(profile("second"));
+        let (connection, seat, _) = room.join(profile("first"), false);
+        room.join(profile("second"), false);
         room.table.phase = Phase::GameOver;
         room.table.winner = Some(0);
         room.publish();
@@ -517,11 +531,27 @@ mod tests {
     }
 
     #[test]
+    fn explicit_spectator_preserves_open_seat_and_existing_player() {
+        let mut room = Room::new();
+        let (host, _, _) = room.join(profile("host"), false);
+        let (viewer, seat, snapshots) = room.join(profile("host"), true);
+        assert_eq!(seat, None);
+        assert!(snapshots.borrow().players[1].is_none());
+        assert_eq!(room.seats[0].as_ref().unwrap().connection, host);
+        assert!(
+            room.action(viewer, seat, RoomAction::Ready { ready: true })
+                .is_err()
+        );
+        assert_eq!(room.join(profile("guest"), false).1, Some(1));
+        room.disconnect(viewer, seat);
+    }
+
+    #[test]
     fn only_active_seat_can_shoot_and_rejoin_replaces_old_connection() {
         let mut room = Room::new();
-        let (first, seat_zero, _) = room.join(profile("first"));
-        let (second, seat_one, _) = room.join(profile("second"));
-        let (third, spectator, _) = room.join(profile("third"));
+        let (first, seat_zero, _) = room.join(profile("first"), false);
+        let (second, seat_one, _) = room.join(profile("second"), false);
+        let (third, spectator, _) = room.join(profile("third"), false);
         assert_eq!((seat_zero, seat_one, spectator), (Some(0), Some(1), None));
         assert_eq!(room.table.phase, Phase::Waiting);
         assert!(
@@ -549,7 +579,7 @@ mod tests {
         assert!(room.action(second, seat_one, shoot()).is_err());
         assert!(room.action(third, spectator, shoot()).is_err());
         room.disconnect(first, seat_zero);
-        let (reconnected, seat, snapshot) = room.join(profile("first"));
+        let (reconnected, seat, snapshot) = room.join(profile("first"), false);
         assert_eq!(seat, seat_zero);
         assert_eq!(snapshot.borrow().phase, Phase::Aiming);
         assert!(room.action(first, seat_zero, shoot()).is_err());
