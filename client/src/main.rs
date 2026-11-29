@@ -5,7 +5,10 @@ use bevy::{
     core_pipeline::tonemapping::Tonemapping,
     ecs::system::EntityCommands,
     prelude::*,
-    render::render_resource::{Extent3d, PrimitiveTopology, TextureDimension, TextureFormat},
+    render::{
+        render_resource::{Extent3d, PrimitiveTopology, TextureDimension, TextureFormat},
+        view::Msaa,
+    },
     window::{PrimaryWindow, WindowPlugin},
 };
 use bevy_rapier2d::prelude::*;
@@ -135,8 +138,10 @@ fn setup(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut images: ResMut<Assets<Image>>,
 ) {
+    let compact = embedded_activity();
     commands.spawn((
         Camera3d::default(),
+        if compact { Msaa::Off } else { Msaa::default() },
         Tonemapping::None,
         Projection::Perspective(PerspectiveProjection {
             fov: 49_f32.to_radians(),
@@ -198,13 +203,18 @@ fn setup(
             MeshMaterial3d(material),
         ));
     }
-    room::spawn(&mut commands, &mut meshes, &mut materials);
-    let x = WIDTH / 2.;
-    let y = HEIGHT / 2.;
+    room::spawn(&mut commands, &mut meshes, &mut materials, compact);
+    let playing_half_size = Vec2::new(WIDTH, HEIGHT) * 0.5;
     commands.spawn((
-        Mesh3d(meshes.add(cutout_plane(-x, x, -y, y))),
+        Mesh3d(meshes.add(cutout_plane(playing_half_size + Vec2::splat(2.), 0.))),
         MeshMaterial3d(felt),
-        Transform::default(),
+    ));
+    // The slate continues under the cushion and imported trim. The pocket cups
+    // overlap the slate openings so the floor cannot show through those joints.
+    commands.spawn((
+        Mesh3d(meshes.add(cutout_plane(playing_half_size + Vec2::splat(36.), -0.8))),
+        MeshMaterial3d(dark.clone()),
+        Transform::from_xyz(0., 0., -2.),
     ));
     let ink = materials.add(flat(Color::srgb(0.28, 0.50, 0.79)));
     let line = meshes.add(Rectangle::new(0.95, HEIGHT - 26.));
@@ -289,7 +299,7 @@ fn setup(
             Transform::from_xyz(center.x, center.y, -67.),
         ));
     }
-    let appearance = BallAppearance::new(&mut meshes, &mut materials, &mut images);
+    let appearance = BallAppearance::new(&mut meshes, &mut materials, &mut images, compact);
     rack_balls(&mut commands, &appearance, false);
     commands.insert_resource(appearance);
     let guide = materials.add(flat(Color::srgb(0.80, 0.93, 1.0)));
@@ -355,7 +365,9 @@ fn triangle_mesh(positions: Vec<[f32; 3]>, normals: Vec<[f32; 3]>) -> Mesh {
     .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
 }
 
-fn cutout_plane(left: f32, right: f32, bottom: f32, top: f32) -> Mesh {
+fn cutout_plane(half_size: Vec2, pocket_radius_offset: f32) -> Mesh {
+    let (left, right) = (-half_size.x, half_size.x);
+    let (bottom, top) = (-half_size.y, half_size.y);
     let pockets = shared::pocket_specs();
     let mut cuts = vec![bottom, top];
     cuts.extend(
@@ -366,7 +378,20 @@ fn cutout_plane(left: f32, right: f32, bottom: f32, top: f32) -> Mesh {
     );
     cuts.sort_by(f32::total_cmp);
     cuts.dedup();
-    let steps = ((right - left) / 1.5).ceil() as usize;
+    let mut columns = vec![left, right];
+    for pocket in &pockets {
+        let radius = pocket.mouth_radius + pocket_radius_offset;
+        columns.extend(
+            (0..=24)
+                .map(|step| {
+                    let angle = step as f32 * std::f32::consts::PI / 24.;
+                    pocket.center.x + angle.cos() * radius
+                })
+                .filter(|&x| left < x && x < right),
+        );
+    }
+    columns.sort_by(f32::total_cmp);
+    columns.dedup();
     let mut positions = Vec::new();
     for band in cuts.windows(2) {
         let (floor, ceiling) = (band[0], band[1]);
@@ -374,10 +399,11 @@ fn cutout_plane(left: f32, right: f32, bottom: f32, top: f32) -> Mesh {
             let (mut lo, mut hi) = (floor, ceiling);
             for p in pockets {
                 let dx = (x - p.center.x).abs();
-                if dx >= p.mouth_radius {
+                let radius = p.mouth_radius + pocket_radius_offset;
+                if dx >= radius {
                     continue;
                 }
-                let reach = (p.mouth_radius.powi(2) - dx.powi(2)).sqrt();
+                let reach = (radius.powi(2) - dx.powi(2)).sqrt();
                 if p.center.y <= floor {
                     lo = lo.max((p.center.y + reach).min(ceiling));
                 } else if p.center.y >= ceiling {
@@ -386,9 +412,8 @@ fn cutout_plane(left: f32, right: f32, bottom: f32, top: f32) -> Mesh {
             }
             if hi < lo { (hi, hi) } else { (lo, hi) }
         };
-        for step in 0..steps {
-            let x0 = left + (right - left) * step as f32 / steps as f32;
-            let x1 = left + (right - left) * (step + 1) as f32 / steps as f32;
+        for column in columns.windows(2) {
+            let (x0, x1) = (column[0], column[1]);
             let (lo0, hi0) = bounds(x0);
             let (lo1, hi1) = bounds(x1);
             if hi0 == lo0 && hi1 == lo1 {
@@ -602,9 +627,11 @@ impl BallAppearance {
         meshes: &mut Assets<Mesh>,
         materials: &mut Assets<StandardMaterial>,
         images: &mut Assets<Image>,
+        compact: bool,
     ) -> Self {
+        let (sectors, stacks) = if compact { (24, 16) } else { (40, 28) };
         Self {
-            sphere: meshes.add(Sphere::new(RADIUS).mesh().uv(40, 28)),
+            sphere: meshes.add(Sphere::new(RADIUS).mesh().uv(sectors, stacks)),
             shadow: meshes.add(Circle::new(RADIUS + 1.)),
             shadow_material: materials.add(flat(Color::srgb(0.042, 0.18, 0.44))),
             finishes: std::array::from_fn(|number| {
@@ -1163,6 +1190,20 @@ fn settle_shot(
     }
 }
 
+fn placement_viewport_pointer(camera: &Camera, point: Option<Vec2>) -> Option<Vec2> {
+    #[cfg(target_arch = "wasm32")]
+    if embedded_activity() {
+        // The canvas is CSS-scaled inside the Activity. Use its visible bounds for picking.
+        let position = read_placement_pointer();
+        let x = position.get(0).as_f64()? as f32;
+        let y = position.get(1).as_f64()? as f32;
+        return Some(Vec2::new(x, y) * camera.logical_viewport_size()?);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = camera;
+    point
+}
+
 fn place_cue_ball(
     mut commands: Commands,
     mut turn: ResMut<Turn>,
@@ -1176,16 +1217,14 @@ fn place_cue_ball(
     if !(turn.ball_in_hand || turn.online && can_play(&turn, Phase::BallInHand)) {
         return;
     }
-    let pointer = touches
+    let touch = touches
         .iter_just_pressed()
         .next()
-        .map(|touch| touch.position())
-        .or_else(|| {
-            mouse
-                .just_pressed(MouseButton::Left)
-                .then(|| window.cursor_position())
-                .flatten()
-        });
+        .map(|touch| touch.position());
+    if touch.is_none() && !mouse.just_pressed(MouseButton::Left) {
+        return;
+    }
+    let pointer = placement_viewport_pointer(camera.0, touch.or_else(|| window.cursor_position()));
     let Some(position) = pointer.and_then(|point| table_pointer(*camera, point)) else {
         return;
     };
@@ -1415,11 +1454,13 @@ fn sync_online(
     )>,
     time: Res<Time>,
     appearance: Res<BallAppearance>,
+    mut physics: Single<&mut RapierConfiguration>,
 ) {
     if !online_enabled() {
         return;
     }
     if !turn.online {
+        physics.physics_pipeline_active = false;
         for (entity, _, _, _, _) in &balls {
             commands.entity(entity).despawn();
         }
@@ -1534,6 +1575,11 @@ fn take_snapshot() -> Option<(Option<usize>, RoomState)> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+fn embedded_activity() -> bool {
+    false
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn online_enabled() -> bool {
     false
 }
@@ -1555,6 +1601,7 @@ export function setStatus(label, restart, shoot, breaking, ended, winner) {
     globalThis.poolSetPullEnabled?.(shoot, breaking);
     globalThis.poolSetResult?.(label, ended, restart, winner);
 }
+export function readPlacementPointer() { return globalThis.poolPlacementPointer?.() ?? []; }
 export function readFineAim() { return globalThis.poolFineAim?.() ?? 0; }
 export function tipSide() { return Number(document.querySelector('#tip-side').value) / 100; }
 export function tipTop() { return Number(document.querySelector('#tip-top').value) / 100; }
@@ -1564,6 +1611,9 @@ export function setLocalScore(a, b, active, first, second, order) {
 }
 export function shotRequested() {
     return globalThis.poolConsumeShot?.() ?? false;
+}
+export function embeddedActivity() {
+    return window.parent !== window && new URLSearchParams(window.location.search).has('frame_id');
 }
 export function onlineEnabled() { return globalThis.poolOnline === true; }
 export function sendAction(json) { globalThis.poolSend?.(json); }
@@ -1593,6 +1643,8 @@ extern "C" {
         ended: bool,
         winner: i32,
     );
+    #[wasm_bindgen::prelude::wasm_bindgen(js_name = embeddedActivity)]
+    fn embedded_activity() -> bool;
     #[wasm_bindgen::prelude::wasm_bindgen(js_name = onlineEnabled)]
     fn online_enabled() -> bool;
     #[wasm_bindgen::prelude::wasm_bindgen(js_name = sendAction)]
@@ -1610,6 +1662,8 @@ extern "C" {
     fn set_local_score(a: u32, b: u32, active: i32, group_a: &str, group_b: &str, order: &str);
     #[wasm_bindgen::prelude::wasm_bindgen(js_name = shotRequested)]
     fn shot_requested() -> bool;
+    #[wasm_bindgen::prelude::wasm_bindgen(js_name = readPlacementPointer)]
+    fn read_placement_pointer() -> js_sys::Array;
     #[wasm_bindgen::prelude::wasm_bindgen(js_name = readFineAim)]
     fn fine_aim() -> f32;
     #[wasm_bindgen::prelude::wasm_bindgen(js_name = tipSide)]

@@ -6,6 +6,7 @@ pub fn spawn(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
+    compact: bool,
 ) {
     let floor = materials.add(Color::srgb(0.13, 0.14, 0.18));
     model_box(
@@ -15,12 +16,17 @@ pub fn spawn(
         Vec3::new(3760., 3760., 8.),
         Vec3::new(0., 0., -215.),
     );
-    stands(commands, meshes, materials);
-    for x in [-290., 290.] {
+    stands(commands, meshes, materials, compact);
+    let spotlights: &[(f32, f32)] = if compact {
+        &[(0., 3.0e9)]
+    } else {
+        &[(-290., 2.4e9), (290., 2.4e9)]
+    };
+    for &(x, intensity) in spotlights {
         commands.spawn((
             SpotLight {
                 color: Color::srgb(0.80, 0.90, 1.),
-                intensity: 2.4e9,
+                intensity,
                 range: 1450.,
                 inner_angle: 0.26,
                 outer_angle: 0.67,
@@ -169,6 +175,7 @@ fn stands(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
+    compact: bool,
 ) {
     let steps = materials.add(Color::srgb(0.075, 0.073, 0.10));
     let stair_light = materials.add(flat(Color::srgb(0.58, 0.095, 0.17)));
@@ -202,6 +209,9 @@ fn stands(
                     orient(115., 7., 4.),
                     orient(0., depth - side * 75., top + 2.),
                 );
+                if compact {
+                    continue;
+                }
                 for index in -13_i32..=13 {
                     if index.abs() <= 1 || (index * 73 + row * 17).rem_euclid(11) < 2 {
                         continue;

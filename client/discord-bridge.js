@@ -1,10 +1,32 @@
 import { DiscordSDK } from "@discord/embedded-app-sdk";
 
 const identity = document.querySelector("#identity");
+const canvas = document.querySelector("#pool");
+const embedded = window.parent !== window && new URLSearchParams(location.search).has("frame_id");
+
+if (embedded) {
+  const parent = canvas.parentElement;
+  const resize = () => {
+    const area = Math.max(1, parent.clientWidth * parent.clientHeight);
+    const scale = Math.min(0.75, Math.sqrt(500_000 / area));
+    canvas.style.setProperty("--activity-canvas-size", `${scale * 100}%`);
+    canvas.style.setProperty("--activity-canvas-zoom", 1 / scale);
+  };
+  new ResizeObserver(resize).observe(parent);
+  window.addEventListener("resize", resize);
+  resize();
+
+  let placementPointer;
+  canvas.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    const bounds = canvas.getBoundingClientRect();
+    placementPointer = [(event.clientX - bounds.left) / bounds.width, (event.clientY - bounds.top) / bounds.height];
+  });
+  globalThis.poolPlacementPointer = () => placementPointer;
+}
 
 async function connect() {
-  const params = new URLSearchParams(location.search);
-  if (window.parent === window || !params.has("frame_id")) {
+  if (!embedded) {
     identity.textContent = "Chế độ tập";
     return;
   }
@@ -61,6 +83,7 @@ function connectRoom(sdk, token) {
   let pending;
   let lastState;
   let lastRoster;
+  let lastNotice;
   let attempts = 0;
   let closed = false;
   let roomCode;
@@ -469,7 +492,6 @@ globalThis.poolSetLocalScore = (first, second, active, groupA, groupB, order) =>
   })), order ? order.split(",").map(Number) : [], "offline");
 };
 
-const canvas = document.querySelector("#pool");
 const mouseInput = matchMedia("(pointer: fine)");
 let aimAdjustment = 0;
 let aimDrag;
@@ -488,7 +510,7 @@ function moveCuePull(dx, dy) {
     shotTrack.classList.add("pulling");
   }
   aimDrag.draw = Math.max(0, aimDrag.draw + dy);
-  const fullDraw = Math.min(155, Math.max(90, canvas.clientHeight * 0.27));
+  const fullDraw = Math.min(155, Math.max(90, canvas.getBoundingClientRect().height * 0.27));
   showPower(Math.min(1, aimDrag.draw / fullDraw));
 }
 
@@ -671,7 +693,6 @@ document.querySelector("#start-practice").addEventListener("click", () => {
   showVersus("Người chơi 1", "Người chơi 2");
 });
 lobby.showModal();
-const embedded = window.parent !== window && new URLSearchParams(location.search).has("frame_id");
 if (embedded) {
   document.querySelector("#back-to-lobby").hidden = false;
   document.querySelector("#lobby-notice").textContent = "Đang kết nối Discord…";

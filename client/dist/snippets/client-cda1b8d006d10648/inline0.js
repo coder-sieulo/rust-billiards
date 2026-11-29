@@ -6,6 +6,7 @@ export function setStatus(label, restart, shoot, breaking, ended, winner) {
     globalThis.poolSetPullEnabled?.(shoot, breaking);
     globalThis.poolSetResult?.(label, ended, restart, winner);
 }
+export function readPlacementPointer() { return globalThis.poolPlacementPointer?.() ?? []; }
 export function readFineAim() { return globalThis.poolFineAim?.() ?? 0; }
 export function tipSide() { return Number(document.querySelector('#tip-side').value) / 100; }
 export function tipTop() { return Number(document.querySelector('#tip-top').value) / 100; }
@@ -15,6 +16,9 @@ export function setLocalScore(a, b, active, first, second, order) {
 }
 export function shotRequested() {
     return globalThis.poolConsumeShot?.() ?? false;
+}
+export function embeddedActivity() {
+    return window.parent !== window && new URLSearchParams(window.location.search).has('frame_id');
 }
 export function onlineEnabled() { return globalThis.poolOnline === true; }
 export function sendAction(json) { globalThis.poolSend?.(json); }
