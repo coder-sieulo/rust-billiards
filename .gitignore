@@ -1,0 +1,6 @@
+/target/
+/client/dist/
+/client/.stage/
+/client/generated/
+/client/node_modules/
+.env

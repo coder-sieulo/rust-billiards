@@ -1,0 +1,13 @@
+{
+  "name": "discord-pool-client",
+  "private": true,
+  "scripts": {
+    "bundle": "esbuild discord-bridge.js --bundle --format=esm --minify --outfile=generated/discord-bridge.js"
+  },
+  "dependencies": {
+    "@discord/embedded-app-sdk": "2.5.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}
